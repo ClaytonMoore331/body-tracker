@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Body Tracker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-deep: #0f0f1a; --bg-mid: #1a1a2e; --bg-card: rgba(255,255,255,0.04);
+    --border: rgba(255,255,255,0.08); --text: #e0e0e0; --text-muted: #6b6b8a;
+    --text-label: #8888aa; --accent: #c4b5fd; --accent-dim: rgba(196,181,253,0.2);
+    --green: #34d399; --blue: #60a5fa; --red: #f87171; --amber: #fbbf24; --orange: #fb923c;
+    --purple: #a78bfa; --mono: 'JetBrains Mono', monospace; --sans: 'DM Sans', 'Segoe UI', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { min-height: 100vh; background: linear-gradient(145deg, var(--bg-deep) 0%, var(--bg-mid) 40%, #16213e 100%); color: var(--text); font-family: var(--sans); padding: 24px 20px; }
+  .container { max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.5px; background: linear-gradient(135deg, var(--accent), var(--blue)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .subtitle { color: var(--text-muted); font-size: 14px; font-family: var(--mono); margin-top: 6px; }
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 12px; margin: 24px 0; }
+  .stat-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; backdrop-filter: blur(8px); }
+  .stat-card .label { font-size: 12px; color: var(--text-label); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+  .stat-card .value { font-size: 24px; font-weight: 700; font-family: var(--mono); }
+  .stat-card .sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .tab-btn { padding: 8px 18px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06); background: var(--bg-card); color: var(--text-muted); font-size: 13px; font-weight: 600; font-family: var(--sans); cursor: pointer; transition: all 0.2s; text-transform: capitalize; }
+  .tab-btn.active { background: var(--accent-dim); color: var(--accent); border-color: rgba(196,181,253,0.3); }
+  .tab-btn:hover:not(.active) { background: rgba(255,255,255,0.06); }
+  .chart-panel { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; padding: 24px 16px; margin-bottom: 20px; }
+  .chart-panel h2 { font-size: 16px; font-weight: 600; color: var(--accent); margin: 0 0 4px 8px; }
+  .chart-panel .chart-sub { font-size: 12px; color: var(--text-muted); margin: 0 0 16px 8px; }
+  .chart-wrap { position: relative; height: 400px; }
+  .add-panel { background: rgba(96,165,250,0.06); border: 1px solid rgba(96,165,250,0.15); border-radius: 16px; padding: 20px 24px; margin-bottom: 20px; }
+  .add-panel h2 { font-size: 16px; font-weight: 600; color: var(--blue); margin-bottom: 14px; }
+  .add-form { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-group label { font-size: 11px; color: var(--text-label); text-transform: uppercase; letter-spacing: 0.5px; }
+  .form-group input, .form-group select { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 10px 14px; color: var(--text); font-family: var(--mono); font-size: 14px; outline: none; transition: border-color 0.2s; }
+  .form-group input:focus, .form-group select:focus { border-color: var(--blue); }
+  .form-group select option { background: #1a1a2e; color: var(--text); }
+  .btn { padding: 10px 20px; border-radius: 8px; border: none; cursor: pointer; font-size: 13px; font-weight: 600; font-family: var(--sans); transition: all 0.2s; }
+  .btn-primary { background: var(--blue); color: #0f0f1a; }
+  .btn-primary:hover { background: #93bbfc; }
+  .btn-lg { padding: 14px 32px; font-size: 16px; }
+  .btn-secondary { background: rgba(255,255,255,0.08); color: var(--text-muted); border: 1px solid var(--border); }
+  .btn-secondary:hover { background: rgba(255,255,255,0.12); color: var(--text); }
+  .btn-danger { background: rgba(248,113,113,0.15); color: var(--red); border: 1px solid rgba(248,113,113,0.2); }
+  .btn-danger:hover { background: rgba(248,113,113,0.25); }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .recent-panel { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; padding: 20px 24px; margin-bottom: 20px; }
+  .recent-panel h2 { font-size: 16px; font-weight: 600; color: var(--accent); margin-bottom: 14px; }
+  .entries-table { width: 100%; border-collapse: separate; border-spacing: 0 4px; font-family: var(--mono); font-size: 13px; }
+  .entries-table thead { color: var(--text-label); font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .entries-table th { text-align: left; padding: 8px 12px; font-weight: 500; }
+  .entries-table td { padding: 10px 12px; background: rgba(255,255,255,0.02); }
+  .entries-table tr td:first-child { border-radius: 8px 0 0 8px; }
+  .entries-table tr td:last-child { border-radius: 0 8px 8px 0; }
+  .delete-btn { background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 16px; padding: 2px 6px; border-radius: 4px; transition: all 0.2s; }
+  .delete-btn:hover { color: var(--red); background: rgba(248,113,113,0.15); }
+  .progress-panel { border-radius: 16px; padding: 20px 24px; margin-bottom: 20px; }
+  .progress-panel.phase-cut { background: rgba(52,211,153,0.06); border: 1px solid rgba(52,211,153,0.15); }
+  .progress-panel.phase-cut h2 { color: var(--green); }
+  .progress-panel.phase-bulk { background: rgba(167,139,250,0.06); border: 1px solid rgba(167,139,250,0.15); }
+  .progress-panel.phase-bulk h2 { color: var(--purple); }
+  .progress-panel.phase-maint { background: rgba(52,211,153,0.06); border: 1px solid rgba(52,211,153,0.15); }
+  .progress-panel.phase-maint h2 { color: var(--green); }
+  .progress-panel h2 { font-size: 16px; font-weight: 600; margin-bottom: 12px; }
+  .progress-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 16px; }
+  .progress-stat .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .progress-stat .value { font-size: 22px; font-weight: 700; font-family: var(--mono); }
+  .maint-panel { border-radius: 16px; padding: 20px 24px; margin-bottom: 20px; }
+  .maint-panel h2 { font-size: 16px; font-weight: 600; margin-bottom: 14px; }
+  .maint-panel.zone-green { background: rgba(52,211,153,0.06); border: 1px solid rgba(52,211,153,0.15); }
+  .maint-panel.zone-green h2 { color: var(--green); }
+  .maint-panel.zone-amber { background: rgba(251,191,36,0.06); border: 1px solid rgba(251,191,36,0.15); }
+  .maint-panel.zone-amber h2 { color: var(--amber); }
+  .maint-panel.zone-red { background: rgba(248,113,113,0.06); border: 1px solid rgba(248,113,113,0.15); }
+  .maint-panel.zone-red h2 { color: var(--red); }
+  .maint-panel.zone-cut { background: rgba(96,165,250,0.06); border: 1px solid rgba(96,165,250,0.15); }
+  .maint-panel.zone-cut h2 { color: var(--blue); }
+  .maint-panel.zone-bulk { background: rgba(167,139,250,0.06); border: 1px solid rgba(167,139,250,0.15); }
+  .maint-panel.zone-bulk h2 { color: var(--purple); }
+  .phase-badge { display: inline-block; padding: 4px 12px; border-radius: 6px; font-size: 12px; font-weight: 700; font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.5px; }
+  .macro-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin-top: 16px; }
+  .macro-card { background: rgba(255,255,255,0.04); border-radius: 10px; padding: 14px 16px; text-align: center; }
+  .macro-card .macro-label { font-size: 11px; color: var(--text-label); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+  .macro-card .macro-value { font-size: 22px; font-weight: 700; font-family: var(--mono); }
+  .macro-card .macro-unit { font-size: 11px; color: var(--text-muted); }
+  .zone-bar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; margin: 12px 0 6px; background: rgba(255,255,255,0.04); }
+  .zone-bar-section { height: 100%; }
+  .zone-labels { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); font-family: var(--mono); }
+  .zone-marker { position: relative; height: 20px; margin-top: -16px; margin-bottom: 8px; }
+  .zone-marker-dot { position: absolute; top: 0; width: 4px; height: 20px; background: white; border-radius: 2px; transform: translateX(-50%); box-shadow: 0 0 8px rgba(255,255,255,0.5); }
+  .warning-banner { background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.25); border-radius: 10px; padding: 12px 18px; margin-bottom: 16px; font-size: 14px; color: var(--red); display: none; }
+  .warning-banner.show { display: block; }
+  .rate-meter { margin-top: 16px; }
+  .rate-meter .rate-bar-bg { height: 10px; background: rgba(255,255,255,0.06); border-radius: 5px; position: relative; overflow: visible; }
+  .rate-meter .rate-bar-fill { height: 100%; border-radius: 5px; }
+  .rate-meter .rate-target-line { position: absolute; top: -4px; height: 18px; width: 2px; border-radius: 1px; background: white; transform: translateX(-50%); }
+  .settings-toggle { font-size: 12px; color: var(--text-muted); cursor: pointer; text-decoration: underline; margin-top: 12px; display: inline-block; }
+  .settings-toggle:hover { color: var(--text); }
+  .settings-body { display: none; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .settings-body.open { display: block; }
+  .settings-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin-bottom: 10px; }
+  .settings-section { font-size: 11px; color: var(--text-label); text-transform: uppercase; letter-spacing: 0.5px; margin: 10px 0 6px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.04); }
+  .year-table { width: 100%; border-collapse: separate; border-spacing: 0 4px; font-family: var(--mono); font-size: 14px; }
+  .year-table thead { color: var(--text-label); font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .year-table th { padding: 8px 12px; font-weight: 500; }
+  .year-table td { padding: 10px 12px; background: rgba(255,255,255,0.03); }
+  .year-table tr td:first-child { border-radius: 8px 0 0 8px; font-weight: 600; color: var(--accent); }
+  .year-table tr td:last-child { border-radius: 0 8px 8px 0; }
+  .text-right { text-align: right; }
+  .streak-display { display: flex; gap: 3px; align-items: center; margin: 10px 0 4px; flex-wrap: wrap; }
+  .streak-week { width: 20px; height: 20px; border-radius: 4px; font-size: 9px; display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-weight: 600; }
+  .streak-hit { background: rgba(52,211,153,0.3); color: var(--green); }
+  .streak-miss { background: rgba(248,113,113,0.2); color: var(--red); }
+  .streak-future { background: rgba(255,255,255,0.04); color: var(--text-muted); }
+  .toast { position: fixed; bottom: 24px; right: 24px; padding: 14px 22px; background: #1e293b; border: 1px solid rgba(52,211,153,0.3); border-radius: 10px; color: var(--green); font-weight: 600; font-size: 14px; opacity: 0; transform: translateY(12px); transition: all 0.3s; pointer-events: none; z-index: 100; }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  /* Setup wizard */
+  .setup-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(15,15,26,0.95); z-index: 200; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .setup-card { background: var(--bg-mid); border: 1px solid var(--border); border-radius: 20px; padding: 40px; max-width: 520px; width: 100%; }
+  .setup-card h1 { font-size: 32px; margin-bottom: 8px; }
+  .setup-card .setup-sub { color: var(--text-muted); font-size: 15px; margin-bottom: 32px; line-height: 1.5; }
+  .setup-card .form-group { margin-bottom: 18px; }
+  .setup-card .form-group input, .setup-card .form-group select { width: 100%; }
+  .setup-card .form-group label { font-size: 13px; color: var(--text-label); margin-bottom: 8px; display: block; }
+  .setup-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .setup-hint { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+  .setup-divider { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
+
+  @media (max-width: 640px) { body { padding: 16px 12px; } .stats-grid { grid-template-columns: repeat(2, 1fr); } .add-form, .settings-row { flex-direction: column; } .chart-wrap { height: 300px; } .setup-row { grid-template-columns: 1fr; } .setup-card { padding: 28px 20px; } }
+</style>
+</head>
+<body>
+
+<!-- Setup wizard (shown on first run) -->
+<div class="setup-overlay" id="setupOverlay" style="display:none;">
+  <div class="setup-card">
+    <h1>Body Tracker</h1>
+    <p class="setup-sub">A weight tracking dashboard with phase management, macro targets, and built-in guardrails for cutting, maintenance, and bulking. All your data stays in your browser.</p>
+
+    <div class="form-group">
+      <label>Your name (optional)</label>
+      <input type="text" id="setupName" placeholder="e.g. Alex">
+    </div>
+
+    <div class="setup-row">
+      <div class="form-group">
+        <label>Starting phase</label>
+        <select id="setupPhase">
+          <option value="cut">Cutting</option>
+          <option value="maintain">Maintenance</option>
+          <option value="bulk">Lean Bulk</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Current weight (kg)</label>
+        <input type="number" id="setupWeight" step="0.1" placeholder="85.0">
+      </div>
+    </div>
+
+    <hr class="setup-divider">
+
+    <div class="setup-row">
+      <div class="form-group">
+        <label>Target weight (kg)</label>
+        <input type="number" id="setupTarget" step="0.1" placeholder="80" value="80">
+        <div class="setup-hint">Your goal for cuts</div>
+      </div>
+      <div class="form-group">
+        <label>Maintenance tripwire (kg)</label>
+        <input type="number" id="setupTripwire" step="0.1" placeholder="83">
+        <div class="setup-hint">Triggers pullback in maintenance</div>
+      </div>
+    </div>
+
+    <div class="setup-row">
+      <div class="form-group">
+        <label>Bulk ceiling (kg)</label>
+        <input type="number" id="setupBulkCeiling" step="0.1" placeholder="88">
+        <div class="setup-hint">Max weight during a bulk</div>
+      </div>
+      <div class="form-group">
+        <label>Maintenance calories</label>
+        <input type="number" id="setupMaintCal" step="50" placeholder="2500" value="2500">
+        <div class="setup-hint">Estimated TDEE</div>
+      </div>
+    </div>
+
+    <div style="margin-top: 8px;">
+      <div class="setup-hint" style="margin-bottom: 18px;">All of these can be changed later in phase settings. You can also import a CSV from FitNotes or any tracker.</div>
+      <button class="btn btn-primary btn-lg" onclick="completeSetup()" style="width:100%;">Start Tracking</button>
+    </div>
+  </div>
+</div>
+
+<div class="container" id="mainApp" style="display:none;">
+  <div style="margin-bottom:28px;"><h1 id="appTitle">Body Tracker</h1><p class="subtitle" id="headerSubtitle"></p></div>
+  <div class="stats-grid" id="statsGrid"></div>
+  <div class="warning-banner" id="weighInWarning"></div>
+
+  <div class="maint-panel zone-cut" id="maintPanel">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+      <h2 id="maintTitle">Phase Tracker</h2>
+      <span class="phase-badge" id="phaseBadge">CUTTING</span>
+    </div>
+    <p style="font-size:13px;color:var(--text-muted);margin-top:8px;" id="phaseDesc"></p>
+    <div style="margin-top:16px;">
+      <div style="font-size:11px;color:var(--text-label);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;">7-Day Average Position</div>
+      <div class="zone-bar" id="zoneBar"></div>
+      <div class="zone-marker" id="zoneMarker"></div>
+      <div class="zone-labels" id="zoneLabels"></div>
+    </div>
+    <div id="rateTracker" style="display:none;"></div>
+    <div style="margin-top:16px;">
+      <div style="font-size:11px;color:var(--text-label);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Current Phase Targets</div>
+      <div class="macro-row" id="macroRow"></div>
+    </div>
+    <div style="margin-top:16px;">
+      <div style="font-size:11px;color:var(--text-label);text-transform:uppercase;letter-spacing:0.5px;">Weekly Weigh-in Streak (last 12 weeks)</div>
+      <div class="streak-display" id="streakDisplay"></div>
+      <div style="font-size:12px;color:var(--text-muted);margin-top:4px;" id="streakText"></div>
+    </div>
+    <span class="settings-toggle" onclick="document.getElementById('settingsBody').classList.toggle('open')">Phase settings</span>
+    <div class="settings-body" id="settingsBody">
+      <div class="settings-row">
+        <div class="form-group"><label>Current phase</label>
+          <select id="settingPhase" onchange="saveSettings();renderAll();">
+            <option value="cut">Cutting</option><option value="reverse1">Reverse Wk 1-2</option>
+            <option value="reverse2">Reverse Wk 3-4</option><option value="maintain">Maintenance</option>
+            <option value="bulk">Lean Bulk</option>
+          </select></div>
+        <div class="form-group"><label>Phase start date</label><input type="date" id="settingPhaseStart" onchange="saveSettings();renderAll();"></div>
+      </div>
+      <div class="settings-section">Cut / Maintenance</div>
+      <div class="settings-row">
+        <div class="form-group"><label>Cut target (kg)</label><input type="number" id="settingTarget" step="0.1" onchange="saveSettings();renderAll();"></div>
+        <div class="form-group"><label>Maint. tripwire (kg)</label><input type="number" id="settingTripwire" step="0.1" onchange="saveSettings();renderAll();"></div>
+        <div class="form-group"><label>Maint. calories</label><input type="number" id="settingMaintCal" step="50" onchange="saveSettings();renderAll();"></div>
+      </div>
+      <div class="settings-section">Cut Macros</div>
+      <div class="settings-row">
+        <div class="form-group"><label>Cut calories</label><input type="number" id="settingCutCal" step="50" onchange="saveSettings();renderAll();"></div>
+        <div class="form-group"><label>Protein (g)</label><input type="number" id="settingCutP" step="5" onchange="saveSettings();renderAll();"></div>
+        <div class="form-group"><label>Fat (g)</label><input type="number" id="settingCutF" step="5" onchange="saveSettings();renderAll();"></div>
+        <div class="form-group"><label>Carbs (g)</label><input type="number" id="settingCutC" step="5" onchange="saveSettings();renderAll();"></div>
+      </div>
+      <div class="settings-section">Bulk</div>
+      <div class="settings-row">
+        <div class="form-group"><label>Bulk calories</label><input type="number" id="settingBulkCal" step="50" onchange="saveSettings();renderAll();"></div>
+        <div class="form-group"><label>Bulk ceiling (kg)</label><input type="number" id="settingBulkCeiling" step="0.1" onchange="saveSettings();renderAll();"></div>
+        <div class="form-group"><label>Target rate (kg/wk)</label><input type="number" id="settingBulkRate" step="0.05" onchange="saveSettings();renderAll();"></div>
+      </div>
+      <div class="settings-section">Data</div>
+      <div class="settings-row">
+        <div class="form-group"><label>Your name</label><input type="text" id="settingName" onchange="saveSettings();renderAll();"></div>
+        <button class="btn btn-danger" onclick="factoryReset()" style="align-self:end;">Factory Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="add-panel">
+    <h2>Add Weigh-in</h2>
+    <div class="add-form">
+      <div class="form-group"><label>Date</label><input type="date" id="inputDate"></div>
+      <div class="form-group"><label>Weight (kg)</label><input type="number" id="inputWeight" step="0.1" min="40" max="300" placeholder="85.0"></div>
+      <div class="form-group"><label>Comment (optional)</label><input type="text" id="inputComment" placeholder="e.g. post-holiday" style="min-width:200px;"></div>
+      <button class="btn btn-primary" onclick="addEntry()">Add Entry</button>
+    </div>
+    <div class="actions">
+      <button class="btn btn-secondary" onclick="exportCSV()">Export CSV</button>
+      <button class="btn btn-secondary" onclick="document.getElementById('importFile').click()">Import CSV</button>
+      <input type="file" id="importFile" accept=".csv" style="display:none" onchange="importCSV(event)">
+    </div>
+  </div>
+
+  <div class="tabs" id="tabBar"></div>
+  <div class="chart-panel" id="chartPanel">
+    <h2 id="chartTitle"></h2><p class="chart-sub" id="chartSub"></p>
+    <div class="chart-wrap"><canvas id="mainChart"></canvas></div>
+    <div id="yearTableWrap" style="display:none;"></div>
+  </div>
+
+  <div class="progress-panel phase-cut" id="progressPanel"><h2 id="progressTitle">Phase Progress</h2><div class="progress-grid" id="progressGrid"></div></div>
+
+  <div class="recent-panel">
+    <h2>Recent Entries <span style="font-weight:400;font-size:13px;color:var(--text-muted);" id="entryCount"></span></h2>
+    <div style="max-height:400px;overflow-y:auto;">
+      <table class="entries-table"><thead><tr><th>Date</th><th>Weight</th><th>7d Avg</th><th>Comment</th><th style="width:40px;"></th></tr></thead>
+        <tbody id="entriesBody"></tbody></table>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const PHASES={
+  cut:      {name:'Cutting',         cal:2000,protein:180,fat:65,carbs:180,zone:'zone-cut',  desc:'Deficit phase. Keep going until 7-day avg hits target.'},
+  reverse1: {name:'Reverse Wk 1\u20132',cal:0,protein:170,fat:85,carbs:220,zone:'zone-amber',desc:'First step up. Expect 1\u20132 kg water/glycogen bounce \u2014 not fat.'},
+  reverse2: {name:'Reverse Wk 3\u20134',cal:0,protein:165,fat:95,carbs:245,zone:'zone-amber',desc:'Second step. Scale should stabilise around target +1\u20132 kg.'},
+  maintain: {name:'Maintenance',      cal:2500,protein:160,fat:105,carbs:275,zone:'zone-green',desc:'Full maintenance. If 7-day avg breaches tripwire, pull back calories for 2 weeks.'},
+  bulk:     {name:'Lean Bulk',        cal:2750,protein:160,fat:115,carbs:310,zone:'zone-bulk', desc:'Lean surplus \u2014 target ~0.25 kg/wk. If 7-day avg breaches ceiling, cut back.'}
+};
+
+const DEF_SETTINGS={phase:'cut',target:80,tripwire:83,maintCal:2500,bulkCal:2750,bulkCeiling:88,bulkRate:0.25,phaseStart:'',name:'',cutCal:2000,cutP:180,cutF:65,cutC:180,setupDone:false};
+let data=[],settings={...DEF_SETTINGS},currentTab='timeline',chart=null;
+
+function loadData(){const s=localStorage.getItem('bt_data');if(s){try{data=JSON.parse(s);}catch(e){data=[];}}else data=[];}
+function saveData(){data.sort((a,b)=>a.date.localeCompare(b.date));localStorage.setItem('bt_data',JSON.stringify(data));}
+
+function saveSettings(){
+  settings.phase=document.getElementById('settingPhase').value;
+  settings.target=parseFloat(document.getElementById('settingTarget').value)||80;
+  settings.tripwire=parseFloat(document.getElementById('settingTripwire').value)||83;
+  settings.maintCal=parseInt(document.getElementById('settingMaintCal').value)||2500;
+  settings.bulkCal=parseInt(document.getElementById('settingBulkCal').value)||2750;
+  settings.bulkCeiling=parseFloat(document.getElementById('settingBulkCeiling').value)||88;
+  settings.bulkRate=parseFloat(document.getElementById('settingBulkRate').value)||0.25;
+  settings.phaseStart=document.getElementById('settingPhaseStart').value||'';
+  settings.name=document.getElementById('settingName').value||'';
+  settings.cutCal=parseInt(document.getElementById('settingCutCal').value)||2000;
+  settings.cutP=parseInt(document.getElementById('settingCutP').value)||180;
+  settings.cutF=parseInt(document.getElementById('settingCutF').value)||65;
+  settings.cutC=parseInt(document.getElementById('settingCutC').value)||180;
+  applyMacros();
+  localStorage.setItem('bt_settings',JSON.stringify(settings));
+}
+function loadSettingsFromStorage(){
+  const s=localStorage.getItem('bt_settings');
+  if(s){try{Object.assign(settings,JSON.parse(s));}catch(e){}}
+  applyToForm();applyMacros();
+}
+function applyToForm(){
+  document.getElementById('settingPhase').value=settings.phase;
+  document.getElementById('settingTarget').value=settings.target;
+  document.getElementById('settingTripwire').value=settings.tripwire;
+  document.getElementById('settingMaintCal').value=settings.maintCal;
+  document.getElementById('settingBulkCal').value=settings.bulkCal;
+  document.getElementById('settingBulkCeiling').value=settings.bulkCeiling;
+  document.getElementById('settingBulkRate').value=settings.bulkRate;
+  document.getElementById('settingPhaseStart').value=settings.phaseStart||'';
+  document.getElementById('settingName').value=settings.name||'';
+  document.getElementById('settingCutCal').value=settings.cutCal;
+  document.getElementById('settingCutP').value=settings.cutP;
+  document.getElementById('settingCutF').value=settings.cutF;
+  document.getElementById('settingCutC').value=settings.cutC;
+}
+function applyMacros(){
+  PHASES.cut.cal=settings.cutCal;PHASES.cut.protein=settings.cutP;PHASES.cut.fat=settings.cutF;PHASES.cut.carbs=settings.cutC;
+  PHASES.maintain.cal=settings.maintCal;PHASES.bulk.cal=settings.bulkCal;
+  // Auto-calc reverse phases from cut and maint
+  const mc=settings.maintCal,cc=settings.cutCal;
+  PHASES.reverse1.cal=Math.round(cc+(mc-cc)*0.4);
+  PHASES.reverse2.cal=Math.round(cc+(mc-cc)*0.7);
+}
+
+// Setup wizard
+function checkFirstRun(){
+  if(!settings.setupDone){document.getElementById('setupOverlay').style.display='flex';document.getElementById('mainApp').style.display='none';}
+  else{document.getElementById('setupOverlay').style.display='none';document.getElementById('mainApp').style.display='block';}
+}
+function completeSetup(){
+  const w=parseFloat(document.getElementById('setupWeight').value);
+  if(!w||isNaN(w)){showToast('Please enter your current weight');return;}
+  settings.name=document.getElementById('setupName').value||'';
+  settings.phase=document.getElementById('setupPhase').value;
+  settings.target=parseFloat(document.getElementById('setupTarget').value)||80;
+  settings.tripwire=parseFloat(document.getElementById('setupTripwire').value)||(settings.target+3);
+  settings.bulkCeiling=parseFloat(document.getElementById('setupBulkCeiling').value)||(settings.target+8);
+  settings.maintCal=parseInt(document.getElementById('setupMaintCal').value)||2500;
+  settings.bulkCal=Math.round(settings.maintCal*1.1);
+  settings.cutCal=Math.round(settings.maintCal*0.75);
+  settings.cutP=Math.round(w*2);settings.cutF=Math.round(w*0.8);settings.cutC=Math.round((settings.cutCal-settings.cutP*4-settings.cutF*9)/4);
+  if(settings.cutC<100)settings.cutC=100;
+  settings.phaseStart=new Date().toISOString().slice(0,10);
+  settings.setupDone=true;
+  localStorage.setItem('bt_settings',JSON.stringify(settings));
+
+  data.push({date:new Date().toISOString().slice(0,10),weight:w,comment:'Starting weight'});
+  saveData();
+
+  document.getElementById('setupOverlay').style.display='none';
+  document.getElementById('mainApp').style.display='block';
+  applyToForm();applyMacros();renderAll();
+  showToast('Welcome'+(settings.name?' '+settings.name:'')+' \u2014 let\'s go!');
+}
+function factoryReset(){
+  if(confirm('This will delete ALL your data and settings. Are you sure?')){
+    localStorage.removeItem('bt_data');localStorage.removeItem('bt_settings');
+    data=[];settings={...DEF_SETTINGS};applyToForm();applyMacros();checkFirstRun();
+  }
+}
+
+function showToast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500);}
+function get7dayAvg(){if(!data.length)return 0;const l=data.slice(-7);return +(l.reduce((s,d)=>s+d.weight,0)/l.length).toFixed(1);}
+function avg7at(i){const s=Math.max(0,i-6);const sl=data.slice(s,i+1);return +(sl.reduce((a,d)=>a+d.weight,0)/sl.length).toFixed(1);}
+function get4weekRate(){if(data.length<2)return 0;const now=new Date(data[data.length-1].date);const ago=new Date(now);ago.setDate(now.getDate()-28);const as=ago.toISOString().slice(0,10);const older=data.filter(d=>d.date<=as);if(!older.length)return 0;const ref=older[older.length-1].weight;const cur=data[data.length-1].weight;const days=Math.max(1,(now-new Date(older[older.length-1].date))/864e5);return +((cur-ref)/(days/7)).toFixed(2);}
+
+function addEntry(){const d=document.getElementById('inputDate').value,w=parseFloat(document.getElementById('inputWeight').value);if(!d||isNaN(w)){showToast('Enter valid date and weight');return;}data.push({date:d,weight:w,comment:document.getElementById('inputComment').value||''});saveData();document.getElementById('inputWeight').value='';document.getElementById('inputComment').value='';renderAll();showToast('Added '+w+' kg on '+d);}
+function deleteEntry(i){const a=data.length-1-i;if(confirm('Delete '+data[a].date+' \u2014 '+data[a].weight+' kg?')){data.splice(a,1);saveData();renderAll();showToast('Deleted');}}
+function exportCSV(){let c='Date,Weight,Comment\n';data.forEach(d=>c+=d.date+','+d.weight+',"'+(d.comment||'').replace(/"/g,'""')+'"\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type:'text/csv'}));a.download='bodytracker_'+new Date().toISOString().slice(0,10)+'.csv';a.click();showToast('Exported');}
+function importCSV(ev){const f=ev.target.files[0];if(!f)return;const r=new FileReader();r.onload=function(e){const lines=e.target.result.split('\n').filter(l=>l.trim());let n=0;for(let i=1;i<lines.length;i++){const p=lines[i].split(',');if(p.length<2)continue;let dt,wt,cm='';if(p.length>=5&&(p[2]||'').trim()==='Bodyweight'){dt=p[0].trim();wt=parseFloat(p[3]);cm=(p.slice(5).join(',')||'').replace(/^"|"$/g,'').trim();}else{dt=p[0].trim();wt=parseFloat(p[1]);cm=(p.slice(2).join(',')||'').replace(/^"|"$/g,'').trim();}if(dt&&!isNaN(wt)&&dt.match(/^\d{4}-\d{2}-\d{2}/)){if(!data.some(d=>d.date===dt&&d.weight===wt)){data.push({date:dt,weight:wt,comment:cm});n++;}}}saveData();renderAll();showToast('Imported '+n+' entries');ev.target.value='';};r.readAsText(f);}
+
+function movingAvg(a,w=7){return a.map((d,i)=>{const s=Math.max(0,i-w+1);const sl=a.slice(s,i+1);return{...d,ma:+(sl.reduce((x,v)=>x+v.weight,0)/sl.length).toFixed(1)};});}
+function monthlyAverages(a){const m={};a.forEach(d=>{const k=d.date.slice(0,7);if(!m[k])m[k]=[];m[k].push(d.weight);});return Object.entries(m).map(([mo,w])=>({month:mo,avg:+(w.reduce((x,y)=>x+y,0)/w.length).toFixed(1),count:w.length}));}
+function yearlySummary(a){const y={};a.forEach(d=>{const k=d.date.slice(0,4);if(!y[k])y[k]=[];y[k].push(d.weight);});return Object.entries(y).map(([yr,w])=>({year:yr,avg:+(w.reduce((x,y)=>x+y,0)/w.length).toFixed(1),min:Math.min(...w),max:Math.max(...w),range:+(Math.max(...w)-Math.min(...w)).toFixed(1),count:w.length,start:w[0],end:w[w.length-1]}));}
+function seasonalPattern(a){const m={};a.forEach(d=>{const k=parseInt(d.date.slice(5,7));if(!m[k])m[k]=[];m[k].push(d.weight);});const n=['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return Object.entries(m).map(([x,w])=>({month:n[parseInt(x)],monthNum:parseInt(x),avg:+(w.reduce((a,b)=>a+b,0)/w.length).toFixed(1),count:w.length})).sort((a,b)=>a.monthNum-b.monthNum);}
+
+function renderAll(){if(!data.length){document.getElementById('headerSubtitle').textContent='No entries yet \u2014 add your first weigh-in above';document.getElementById('statsGrid').innerHTML='';document.getElementById('progressPanel').style.display='none';return;}renderStats();renderPhasePanel();renderWarning();renderTabs();renderChart();renderProgressPanel();renderEntries();
+  const f=data[0],l=data[data.length-1];document.getElementById('headerSubtitle').textContent=(f?.date||'')+' \u2192 '+(l?.date||'')+' \u00b7 '+data.length+' weigh-ins';
+  if(settings.name)document.getElementById('appTitle').textContent=settings.name+'\'s Body Tracker';}
+
+function renderStats(){
+  const w=data.map(d=>d.weight),hi=Math.max(...w),lo=Math.min(...w),cur=w[w.length-1],a7=get7dayAvg();
+  const isBulk=settings.phase==='bulk';
+  const phaseTarget=isBulk?settings.bulkCeiling:settings.target;
+  const toTarget=isBulk?+(phaseTarget-cur).toFixed(1):+Math.max(0,cur-phaseTarget).toFixed(1);
+  document.getElementById('statsGrid').innerHTML=[
+    {l:'Current',v:cur+' kg',s:'7d avg: '+a7+' kg',c:'var(--green)'},
+    {l:'Phase',v:PHASES[settings.phase].name,s:settings.phaseStart?'Since '+settings.phaseStart:'',c:'var(--accent)'},
+    {l:'All-time low',v:lo+' kg',s:(data.find(d=>d.weight===lo)?.date?.slice(0,7)||''),c:'var(--blue)'},
+    {l:'All-time high',v:hi+' kg',s:(data.find(d=>d.weight===hi)?.date?.slice(0,7)||''),c:'var(--red)'},
+    {l:isBulk?'Headroom':'To target',v:toTarget+' kg',s:(isBulk?'Ceiling: ':'Target: ')+phaseTarget+' kg',c:isBulk?'var(--purple)':'var(--accent)'},
+    {l:'Entries',v:data.length,s:'',c:'var(--orange)'}
+  ].map(s=>'<div class="stat-card"><div class="label">'+s.l+'</div><div class="value" style="color:'+s.c+'">'+s.v+'</div><div class="sub">'+s.s+'</div></div>').join('');
+}
+function renderWarning(){const el=document.getElementById('weighInWarning');if(!data.length){el.classList.remove('show');return;}const ds=Math.floor((new Date()-new Date(data[data.length-1].date))/864e5);if(ds>=5){el.innerHTML='\u26a0 It\'s been <strong>'+ds+' days</strong> since your last weigh-in. Consistency is key.';el.classList.add('show');}else el.classList.remove('show');}
+
+function renderPhasePanel(){
+  const ph=PHASES[settings.phase],panel=document.getElementById('maintPanel'),a7=get7dayAvg();
+  const isBulk=settings.phase==='bulk',isMaint=settings.phase==='maintain';
+  let zc=ph.zone,alert='';
+  if(isMaint&&a7>settings.tripwire){zc='zone-red';alert='\u26a0 7-day avg ('+a7+' kg) breached '+settings.tripwire+' kg tripwire. Pull back calories for 2 weeks.';}
+  if(isBulk&&a7>settings.bulkCeiling){zc='zone-red';alert='\u26a0 7-day avg ('+a7+' kg) breached '+settings.bulkCeiling+' kg ceiling. Time to cut.';}
+  panel.className='maint-panel '+zc;
+  document.getElementById('maintTitle').textContent='Phase: '+ph.name;
+  const bc={cut:'background:rgba(96,165,250,0.2);color:var(--blue)',reverse1:'background:rgba(251,191,36,0.2);color:var(--amber)',reverse2:'background:rgba(251,191,36,0.2);color:var(--amber)',maintain:a7>settings.tripwire?'background:rgba(248,113,113,0.2);color:var(--red)':'background:rgba(52,211,153,0.2);color:var(--green)',bulk:a7>settings.bulkCeiling?'background:rgba(248,113,113,0.2);color:var(--red)':'background:rgba(167,139,250,0.2);color:var(--purple)'};
+  const badge=document.getElementById('phaseBadge');badge.style=bc[settings.phase];
+  badge.textContent=((isMaint&&a7>settings.tripwire)||(isBulk&&a7>settings.bulkCeiling))?'CEILING HIT':ph.name.toUpperCase();
+  document.getElementById('phaseDesc').textContent=alert||ph.desc;
+
+  if(isBulk){const bMin=settings.target-1,bMax=settings.bulkCeiling+2,rng=bMax-bMin,tPos=((settings.target-bMin)/rng)*100,cPos=((settings.bulkCeiling-bMin)/rng)*100;document.getElementById('zoneBar').innerHTML='<div class="zone-bar-section" style="width:'+tPos+'%;background:rgba(96,165,250,0.3);"></div><div class="zone-bar-section" style="width:'+(cPos-tPos)+'%;background:rgba(167,139,250,0.3);"></div><div class="zone-bar-section" style="width:'+(100-cPos)+'%;background:rgba(248,113,113,0.3);"></div>';const mp=Math.max(0,Math.min(100,((a7-bMin)/rng)*100));document.getElementById('zoneMarker').innerHTML='<div class="zone-marker-dot" style="left:'+mp+'%;"></div>';document.getElementById('zoneLabels').innerHTML='<span>'+bMin+'</span><span style="color:var(--blue)">Target '+settings.target+'</span><span style="color:var(--purple)">Ceiling '+settings.bulkCeiling+'</span><span>'+bMax+'</span>';}
+  else{const tgt=settings.target,tw=settings.tripwire,bMin=tgt-2,bMax=tw+3,rng=bMax-bMin,gEnd=((tw-tgt)/rng)*100,tPos=((tgt-bMin)/rng)*100;document.getElementById('zoneBar').innerHTML='<div class="zone-bar-section" style="width:'+tPos+'%;background:rgba(96,165,250,0.3);"></div><div class="zone-bar-section" style="width:'+(gEnd-tPos)+'%;background:rgba(52,211,153,0.3);"></div><div class="zone-bar-section" style="width:'+(100-gEnd)+'%;background:rgba(248,113,113,0.3);"></div>';const mp=Math.max(0,Math.min(100,((a7-bMin)/rng)*100));document.getElementById('zoneMarker').innerHTML='<div class="zone-marker-dot" style="left:'+mp+'%;"></div>';document.getElementById('zoneLabels').innerHTML='<span>'+bMin+'</span><span style="color:var(--blue)">Target '+settings.target+'</span><span style="color:var(--red)">Tripwire '+settings.tripwire+'</span><span>'+bMax+'</span>';}
+
+  const rt=document.getElementById('rateTracker');
+  if(isBulk){const ar=get4weekRate(),tr=settings.bulkRate,mx=tr*3,fp=Math.min(100,Math.max(0,(ar/mx)*100)),tp=Math.min(100,(tr/mx)*100);const rc=ar<=0?'var(--blue)':ar<=tr*1.3?'var(--green)':ar<=tr*2?'var(--amber)':'var(--red)';const rs=ar<=0?'Losing \u2014 increase surplus':ar<=tr*0.7?'Below target':ar<=tr*1.3?'On track':ar<=tr*2?'Gaining faster than target':'Gaining too fast';rt.style.display='block';rt.innerHTML='<div class="rate-meter"><div style="font-size:11px;color:var(--text-label);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;">4-Week Rate vs Target</div><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;"><span style="font-family:var(--mono);font-size:20px;font-weight:700;color:'+rc+'">'+ar+' kg/wk</span><span style="font-size:12px;color:var(--text-muted)">target: '+tr+' kg/wk</span></div><div class="rate-bar-bg"><div class="rate-bar-fill" style="width:'+fp+'%;background:'+rc+';"></div><div class="rate-target-line" style="left:'+tp+'%;"></div></div><div style="font-size:12px;color:var(--text-muted);margin-top:6px;">'+rs+'</div></div>';}else rt.style.display='none';
+
+  let p=ph;
+  if(isMaint&&a7>settings.tripwire)p={...PHASES.reverse1,name:'Tripwire Pullback'};
+  if(isBulk&&a7>settings.bulkCeiling)p={...PHASES.cut,name:'Ceiling \u2192 Cut'};
+  document.getElementById('macroRow').innerHTML=[{l:'Calories',v:p.cal,u:'kcal',c:'var(--text)'},{l:'Protein',v:p.protein,u:'g',c:'var(--red)'},{l:'Fat',v:p.fat,u:'g',c:'var(--amber)'},{l:'Carbs',v:p.carbs,u:'g',c:'var(--blue)'}].map(m=>'<div class="macro-card"><div class="macro-label">'+m.l+'</div><div class="macro-value" style="color:'+m.c+'">'+m.v+'</div><div class="macro-unit">'+m.u+'</div></div>').join('');
+
+  const today=new Date(),weeks=[];for(let i=11;i>=0;i--){const ws=new Date(today);ws.setDate(today.getDate()-today.getDay()+1-(i*7));const we=new Date(ws);we.setDate(ws.getDate()+6);const ss=ws.toISOString().slice(0,10),es=we.toISOString().slice(0,10);weeks.push({s:ss,hit:data.some(d=>d.date>=ss&&d.date<=es),fut:ws>today});}
+  let streak=0;for(let i=weeks.length-1;i>=0;i--){if(!weeks[i].fut&&weeks[i].hit)streak++;else if(!weeks[i].fut)break;}
+  document.getElementById('streakDisplay').innerHTML=weeks.map(w=>'<div class="streak-week '+(w.fut?'streak-future':w.hit?'streak-hit':'streak-miss')+'">'+(w.hit?'\u2713':w.fut?'\u00b7':'\u2717')+'</div>').join('');
+  document.getElementById('streakText').textContent='Streak: '+streak+' week'+(streak!==1?'s':'')+' consecutive';
+}
+
+function renderTabs(){document.getElementById('tabBar').innerHTML=['timeline','monthly','yearly','seasonal'].map(t=>'<button class="tab-btn '+(currentTab===t?'active':'')+'" onclick="switchTab(\''+t+'\')">'+t+'</button>').join('');}
+function switchTab(t){currentTab=t;renderTabs();renderChart();}
+
+function renderChart(){
+  const cw=document.querySelector('.chart-wrap'),yw=document.getElementById('yearTableWrap');const ti=document.getElementById('chartTitle'),su=document.getElementById('chartSub');
+  if(chart){chart.destroy();chart=null;}cw.style.display='block';yw.style.display='none';
+  if(data.length<2){ti.textContent='Add more entries to see charts';su.textContent='';return;}
+  const ctx=document.getElementById('mainChart').getContext('2d');
+  const w=data.map(d=>d.weight),yMin=Math.floor(Math.min(...w)-3),yMax=Math.ceil(Math.max(...w)+3);
+  const isBulk=settings.phase==='bulk',uLine=isBulk?settings.bulkCeiling:settings.tripwire,uLabel=isBulk?'Ceiling ('+uLine+')':'Tripwire ('+uLine+')',uColor=isBulk?'rgba(167,139,250,0.4)':'rgba(248,113,113,0.4)';
+
+  if(currentTab==='timeline'){
+    ti.textContent='Full Timeline';su.textContent='Dots = weigh-ins \u00b7 Purple = 7pt moving avg';
+    const d=movingAvg(data);
+    chart=new Chart(ctx,{type:'line',data:{labels:d.map(v=>v.date),datasets:[
+      {label:'7pt avg',data:d.map(v=>v.ma),borderColor:'#c4b5fd',borderWidth:2.5,pointRadius:0,tension:0.3,fill:{target:'origin',above:'rgba(196,181,253,0.06)'},order:2},
+      {label:'Weight',data:d.map(v=>v.weight),borderColor:'transparent',pointBackgroundColor:'#60a5fa',pointRadius:2.5,pointHoverRadius:5,showLine:false,order:1},
+      {label:'Target ('+settings.target+')',data:d.map(()=>settings.target),borderColor:'rgba(52,211,153,0.4)',borderWidth:1.5,borderDash:[6,4],pointRadius:0,fill:false,order:3},
+      {label:uLabel,data:d.map(()=>uLine),borderColor:uColor,borderWidth:1.5,borderDash:[6,4],pointRadius:0,fill:false,order:3}
+    ]},options:{responsive:true,maintainAspectRatio:false,scales:{x:{ticks:{color:'#6b6b8a',font:{size:11},maxTicksLimit:14,maxRotation:35},grid:{color:'rgba(255,255,255,0.04)'}},y:{min:yMin,max:yMax,ticks:{color:'#6b6b8a'},grid:{color:'rgba(255,255,255,0.04)'}}},plugins:{legend:{display:true,labels:{color:'#8888aa',font:{size:11},usePointStyle:true}},tooltip:{backgroundColor:'#1a1a2e',borderColor:'#3a3a5c',borderWidth:1,titleColor:'#c4b5fd',bodyColor:'#e0e0e0'}}}});
+  }
+  else if(currentTab==='monthly'){
+    ti.textContent='Monthly Averages';su.textContent='';
+    const m=monthlyAverages(data),co=m.map(e=>e.avg<settings.target?'#34d399':e.avg<settings.tripwire?'#60a5fa':e.avg<settings.bulkCeiling?'#fbbf24':'#f87171');
+    chart=new Chart(ctx,{type:'bar',data:{labels:m.map(v=>v.month),datasets:[{label:'Avg',data:m.map(v=>v.avg),backgroundColor:co.map(c=>c+'bb'),borderColor:co,borderWidth:1,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,scales:{x:{ticks:{color:'#6b6b8a',font:{size:10},maxRotation:50},grid:{color:'rgba(255,255,255,0.04)'}},y:{min:yMin,max:yMax,ticks:{color:'#6b6b8a'},grid:{color:'rgba(255,255,255,0.04)'}}},plugins:{legend:{display:false},tooltip:{backgroundColor:'#1a1a2e',borderColor:'#3a3a5c',borderWidth:1}}}});
+  }
+  else if(currentTab==='yearly'){
+    ti.textContent='Year-on-Year Summary';su.textContent='';cw.style.display='none';yw.style.display='block';
+    const y=yearlySummary(data);
+    yw.innerHTML='<table class="year-table"><thead><tr><th>Year</th><th class="text-right">Avg</th><th class="text-right">Low</th><th class="text-right">High</th><th class="text-right">Range</th><th class="text-right">Entries</th><th class="text-right">Start \u2192 End</th></tr></thead><tbody>'+y.map(r=>{const d=+(r.end-r.start).toFixed(1),c=d<0?'var(--green)':'var(--red)';return '<tr><td>'+r.year+'</td><td class="text-right">'+r.avg+'</td><td class="text-right" style="color:var(--green)">'+r.min+'</td><td class="text-right" style="color:var(--red)">'+r.max+'</td><td class="text-right" style="color:var(--amber)">'+r.range+'</td><td class="text-right" style="color:var(--text-muted)">'+r.count+'</td><td class="text-right" style="color:'+c+'">'+r.start+' \u2192 '+r.end+' ('+(d>0?'+':'')+d+')</td></tr>';}).join('')+'</tbody></table>';
+  }
+  else if(currentTab==='seasonal'){
+    ti.textContent='Seasonal Pattern';su.textContent='Average by calendar month across all years';
+    const s=seasonalPattern(data),co=s.map(e=>e.avg<settings.target?'#34d399':e.avg<settings.tripwire?'#60a5fa':'#fbbf24');
+    chart=new Chart(ctx,{type:'bar',data:{labels:s.map(v=>v.month),datasets:[{label:'Avg',data:s.map(v=>v.avg),backgroundColor:co.map(c=>c+'bb'),borderColor:co,borderWidth:1,borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,scales:{x:{ticks:{color:'#6b6b8a',font:{size:12}},grid:{color:'rgba(255,255,255,0.04)'}},y:{min:yMin,max:yMax,ticks:{color:'#6b6b8a'},grid:{color:'rgba(255,255,255,0.04)'}}},plugins:{legend:{display:false},tooltip:{backgroundColor:'#1a1a2e',borderColor:'#3a3a5c',borderWidth:1}}}});
+  }
+}
+
+function renderProgressPanel(){
+  const pp=document.getElementById('progressPanel');
+  const isBulk=settings.phase==='bulk',isCut=settings.phase==='cut';
+  const pd=settings.phaseStart?data.filter(d=>d.date>=settings.phaseStart):data;
+  if(pd.length<2){pp.style.display='none';return;}pp.style.display='';
+  const st=pd[0].weight,cur=pd[pd.length-1].weight,chg=+(cur-st).toFixed(1);
+  const days=Math.max(1,Math.floor((new Date(pd[pd.length-1].date)-new Date(pd[0].date))/864e5));
+  const rate=+(chg/(days/7)).toFixed(2),ud=new Set(pd.map(d=>d.date)).size;
+
+  if(isBulk){
+    pp.className='progress-panel phase-bulk';document.getElementById('progressTitle').textContent='Bulk Progress';
+    const hr=+(settings.bulkCeiling-cur).toFixed(1),wh=rate>0?Math.ceil(hr/rate):'\u2014';
+    document.getElementById('progressGrid').innerHTML=[{l:'Start',v:st+' kg',c:'var(--blue)'},{l:'Current',v:cur+' kg',c:'var(--purple)'},{l:'Gained',v:(chg>0?'+':'')+chg+' kg',c:'var(--purple)'},{l:'Rate',v:(rate>0?'+':'')+rate+' kg/wk',c:Math.abs(rate)<=settings.bulkRate*1.3?'var(--green)':'var(--amber)'},{l:'Headroom',v:hr+' kg',c:hr>2?'var(--green)':hr>0?'var(--amber)':'var(--red)'},{l:'Days tracked',v:ud,c:'var(--blue)'}].map(s=>'<div class="progress-stat"><div class="label" style="color:rgba(167,139,250,0.6)">'+s.l+'</div><div class="value" style="color:'+s.c+'">'+s.v+'</div></div>').join('');
+  }else if(isCut){
+    pp.className='progress-panel phase-cut';document.getElementById('progressTitle').textContent='Cut Progress';
+    const lost=+(-chg).toFixed(1),lr=+(-rate).toFixed(2),tg=+Math.max(0,cur-settings.target).toFixed(1),wl=lr>0?Math.ceil(tg/lr):'\u2014';
+    document.getElementById('progressGrid').innerHTML=[{l:'Start',v:st+' kg',c:'var(--red)'},{l:'Current',v:cur+' kg',c:'var(--green)'},{l:'Lost',v:lost+' kg',c:'var(--amber)'},{l:'Rate',v:lr+' kg/wk',c:'var(--accent)'},{l:'To '+settings.target+' kg',v:tg+' kg',c:'var(--blue)'},{l:'Days tracked',v:ud,c:'var(--blue)'}].map(s=>'<div class="progress-stat"><div class="label" style="color:rgba(52,211,153,0.6)">'+s.l+'</div><div class="value" style="color:'+s.c+'">'+s.v+'</div></div>').join('');
+  }else{
+    pp.className='progress-panel phase-maint';document.getElementById('progressTitle').textContent='Maintenance';
+    document.getElementById('progressGrid').innerHTML=[{l:'Start',v:st+' kg',c:'var(--blue)'},{l:'Current',v:cur+' kg',c:'var(--green)'},{l:'Drift',v:(chg>0?'+':'')+chg+' kg',c:Math.abs(chg)<2?'var(--green)':'var(--amber)'},{l:'7d avg',v:get7dayAvg()+' kg',c:get7dayAvg()<=settings.tripwire?'var(--green)':'var(--red)'},{l:'Days in phase',v:days,c:'var(--accent)'},{l:'Days tracked',v:ud,c:'var(--blue)'}].map(s=>'<div class="progress-stat"><div class="label" style="color:rgba(52,211,153,0.6)">'+s.l+'</div><div class="value" style="color:'+s.c+'">'+s.v+'</div></div>').join('');
+  }
+}
+
+function renderEntries(){
+  if(!data.length){document.getElementById('entriesBody').innerHTML='';document.getElementById('entryCount').textContent='';return;}
+  const rev=[...data].reverse().slice(0,30);const isBulk=settings.phase==='bulk';
+  document.getElementById('entryCount').textContent='(latest 30 of '+data.length+')';
+  document.getElementById('entriesBody').innerHTML=rev.map((d,i)=>{const ai=data.length-1-i,a=avg7at(ai);
+    const ac=isBulk?(a<=settings.bulkCeiling?'var(--green)':'var(--red)'):(a<=settings.target?'var(--green)':a<=settings.tripwire?'var(--amber)':'var(--red)');
+    return '<tr><td>'+d.date+'</td><td style="font-weight:600;">'+d.weight+' kg</td><td style="color:'+ac+';font-size:12px;">'+a+'</td><td style="color:var(--text-muted);font-size:12px;">'+(d.comment||'')+'</td><td><button class="delete-btn" onclick="deleteEntry('+i+')">\u00d7</button></td></tr>';}).join('');
+}
+
+// Init
+loadData();loadSettingsFromStorage();checkFirstRun();
+if(settings.setupDone){document.getElementById('inputDate').value=new Date().toISOString().slice(0,10);renderAll();}
+</script>
+</body>
+</html>
